@@ -166,7 +166,7 @@ Deployment memakai **Render.com** sebagai platform cloud, **Docker** sebagai run
 | --- | --- |
 | `render.yaml` | Infrastructure as Code: mendefinisikan web service + database + env var |
 | `Dockerfile` | Build image production: `composer install`, ekstensi `pdo_pgsql`/`intl`/`zip`/`opcache`, batas upload 15M |
-| `docker/entrypoint.sh` | Menyesuaikan port Nginx ke `$PORT`, `storage:link`, cache config/rute/view, migrasi + seeder otomatis |
+| `docker/entrypoint.sh` | Menyesuaikan port Nginx ke `$PORT`, `storage:link`, cache config/rute/view, `migrate --force`. **Tidak** menjalankan seeder |
 | `docker/nginx.conf` | Konfigurasi Nginx (root `public/`, `client_max_body_size 25M`) |
 | `docker/supervisord.conf` | Menjalankan PHP-FPM + Nginx dalam satu container |
 | `docker/opcache.ini` | Konfigurasi OPcache production |
@@ -183,8 +183,37 @@ Deployment memakai **Render.com** sebagai platform cloud, **Docker** sebagai run
    - **kknhub-web** — web service berbasis Docker, region Singapore, plan free.
 5. Isi empat nilai rahasia yang diminta Render (lihat tabel env var di bawah).
 6. Klik **Apply**. Build pertama memakan waktu 5–10 menit karena kompilasi ekstensi PHP dan `composer install`.
-7. `docker/entrypoint.sh` otomatis menjalankan `storage:link`, cache config/rute/view, `migrate --force`, dan `db:seed --force` setiap container start. Seeder idempoten (`firstOrCreate`), aman dijalankan berulang.
+7. `docker/entrypoint.sh` otomatis menjalankan `storage:link`, cache config/rute/view, dan `migrate --force` setiap container start. **Seeder tidak dijalankan otomatis** — lihat bagian *Mengisi data demo* di bawah.
 8. Setelah status **Live**, aplikasi dapat diakses di `https://<nama-service>.onrender.com`.
+
+### Mengisi data demo (akun & katalog contoh)
+
+Seeding **sengaja manual, sekali**, bukan bagian dari boot container. Alasannya:
+plan free Render menidurkan container setelah ±15 menit tanpa trafik, jadi blok
+seeder di entrypoint akan berjalan setiap container bangun — bukan hanya saat
+deploy. `DatabaseSeeder` memakai `firstOrCreate` berkunci nilai bisnis (email,
+nama tim, judul katalog), sehingga data yang sudah dihapus lewat UI akan dibuat
+ulang, dan berkas CV di bucket **ditimpa PDF dummy** (`Storage::put`).
+
+```bash
+# dari laptop, langsung ke database produksi — jalankan sekali saja
+DB_CONNECTION=pgsql \
+DATABASE_URL="<connection string>" \
+php artisan db:seed --force
+```
+
+Seeder idempoten (`firstOrCreate`), jadi menjalankannya dua kali tidak
+menggandakan data. Yang berbahaya bukan pengulangannya, melainkan waktu
+eksekusinya: setelah data demo dibersihkan lewat UI, jalankan lagi hanya bila
+memang ingin mengembalikan data contoh.
+
+Bersih-bersih data demo tanpa mengembalikannya:
+
+```bash
+# hapus akun demo (contoh: satu akun), lalu jangan jalankan seeder lagi
+DB_CONNECTION=pgsql DATABASE_URL="<connection string>" \
+php artisan tinker --execute="App\Models\User::where('email','tes.diagnosa@ugm.ac.id')->delete();"
+```
 
 ### Variabel environment
 

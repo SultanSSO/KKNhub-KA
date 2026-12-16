@@ -36,8 +36,10 @@ services:
           property: connectionString
       - key: RUN_MIGRATIONS
         value: "true"
-      - key: RUN_SEEDERS
-        value: "true"
+      # RUN_SEEDERS sengaja DIHAPUS. Seeding tidak boleh jalan saat container start:
+      # plan free menidurkan container setelah ~15 menit idle, sehingga seeder akan
+      # membuat ulang data yang sudah dihapus dan menimpa berkas CV di R2 dengan PDF
+      # dummy. Jalankan sekali secara manual saat menyiapkan demo (lihat README).
       # Session & cache disimpan di PostgreSQL: filesystem container Render
       # bersifat sementara, session berbasis file akan hilang setiap redeploy.
       - key: SESSION_DRIVER

@@ -32,11 +32,13 @@ if [ "$RUN_MIGRATIONS" = "true" ] || [ -n "$DATABASE_URL" ] || [ "$DB_CONNECTION
     php /var/www/html/artisan migrate --force || true
 fi
 
-# Jalankan seeder akun awal jika RUN_SEEDERS bernilai true
-if [ "$RUN_SEEDERS" = "true" ]; then
-    echo "Menjalankan database seeder..."
-    php /var/www/html/artisan db:seed --force || true
-fi
+# Seeding akun & data demo SENGAJA TIDAK dijalankan di sini.
+# Render plan free menidurkan container setelah ~15 menit idle, jadi blok ini akan
+# berjalan setiap container bangun — bukan hanya saat deploy. DatabaseSeeder memakai
+# firstOrCreate berkunci nilai bisnis (email, nama tim, judul katalog), sehingga data
+# demo yang sudah dihapus lewat UI akan dibuat ulang pada setiap cold start.
+# Seeding dilakukan manual, sekali, saat menyiapkan demo:
+#   DB_CONNECTION=pgsql DATABASE_URL="<connection string>" php artisan db:seed --force
 
 echo "=== Inisialisasi Selesai, Menjalankan Supervisor (Nginx + PHP-FPM) ==="
 exec "$@"
